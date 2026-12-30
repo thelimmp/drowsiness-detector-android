@@ -4,116 +4,101 @@
 ![Kotlin](https://img.shields.io/badge/Kotlin-Android%20API%2026%2B-7F52FF?style=flat-square&logo=kotlin&logoColor=white)
 ![CameraX](https://img.shields.io/badge/CameraX-ML%20Kit%20Face-3DDC84?style=flat-square&logo=android&logoColor=white)
 ![LiteRT](https://img.shields.io/badge/LiteRT%20INT8-37.6%20KB%20CNN-FF6F00?style=flat-square&logo=tensorflow&logoColor=white)
-![License: MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+![Licencia: MIT](https://img.shields.io/badge/Licencia-MIT-10B981?style=flat-square)
 
-Real-time, **100% on-device Android drowsiness detector** in **Kotlin** combining **CameraX**, **ML Kit Face Detection**, and a full **INT8 quantized CNN (`37.6 KB`)** running via **LiteRT (TensorFlow Lite)** — zero cloud calls, instant audio/vibration alerts, and a sliding-window hysteresis rule that ignores normal blinks.
+Aplicación Android en **Kotlin** para la **detección de somnolencia en tiempo real 100 % en el dispositivo**, combinando **CameraX**, **ML Kit Face Detection** y una red **CNN cuantizada `INT8` de solo `37.6 KB`** ejecutada con **LiteRT (TensorFlow Lite)** — sin conexión a la nube, con alarma inmediata de audio/vibración y regla de histéresis de 3 segundos que ignora parpadeos normales.
 
-> **📲 Download Android APK (`v1.0.0`, ~61 MB):** [Drowsiness Detector Releases](https://github.com/thelimmp/drowsiness-detector-android/releases/tag/v1.0.0)
+> **📲 Descarga Android APK (`v1.0.0`, 61.4 MB):** [Drowsiness-Detector-v1.0.0.apk en Releases](https://github.com/thelimmp/drowsiness-detector-android/releases/tag/v1.0.0)
 
-**Author:** Andersson C. ([@thelimmp](https://github.com/thelimmp))
+## Características principales
 
----
+- **Visión por computadora *on-device*:** cámara frontal vía **CameraX** + detección facial y de ojos con **ML Kit** totalmente offline.
+- **Preprocesamiento robusto:** recorte ocular en escala de grises `64×64` con estiramiento de autocontraste (percentiles `2–98`) y recorte opcional de brillos/reflejos.
+- **CNN ultraligera (`37.6 KB`):** cuantización completa `INT8` (`uint8` I/O) ejecutada en 2 hilos de CPU con pérdida mínima frente a `float32` (`−0.16 %`).
+- **Histéresis anti-falsas alarmas (`3 s`):** se activa solo si `≥ 80 %` de los frames en los últimos 3 segundos tienen ojos cerrados y se apaga al bajar de `< 50 %`, evitando disparos por parpadeos normales (`100–400 ms`).
+- **Alarma inmediata multisensorial:** `AlarmPlayer` combina volumen máximo de alarma, tono de emergencia (`ToneGenerator`) y patrón continuo de vibración.
 
-## On-Device Pipeline
+## Arquitectura *on-device*
 
 ```text
-Front Camera (CameraX)
+Cámara Frontal (CameraX)
         │
         ▼
-ML Kit Face Detection (offline eye landmarks)
+ML Kit Face Detection (offline)
         │
         ▼
-Eye Crop → 64×64 Grayscale
-(+ P2–P98 Auto-Contrast & optional Highlight Clipping)
+Recorte de ojos → 64×64 Grises
+(+ Autocontraste P2–P98 y recorte de brillos)
         │
         ▼
-INT8 Quantized CNN (modelo_ojos.tflite · 37.6 KB)
-via LiteRT Interpreter (2 CPU threads)
+CNN Cuantizada INT8 (modelo_ojos.tflite · 37.6 KB)
+mediante LiteRT Interpreter (2 hilos CPU)
         │
         ▼
-DrowsinessDetector (Sliding Window = 3.0 s)
-• Trigger alarm: ≥ 80% closed frames (min 8 frames)
-• Release alarm: < 50% closed frames (hysteresis)
-• Normal blinks (100–400 ms) are ignored
+DrowsinessDetector (Ventana deslizante = 3.0 s)
+• Activa alarma: ≥ 80 % ojos cerrados (mín. 8 frames)
+• Desactiva: < 50 % (histéresis)
         │
         ▼
-AlarmPlayer (Max Alarm Audio + Emergency Tone + Vibration)
+AlarmPlayer (Audio máx. + Tono + Vibración)
 ```
 
----
+## Resultados y cuantización
 
-## Model Performance & INT8 Quantization
+Entrenado en `training/CNN_Ojos_TFLite_v2_final.ipynb` sobre **4,001 imágenes** (`Closed_Eyes` / `Open_Eyes`, conjunto de prueba **`n = 601`**):
 
-Trained in `training/CNN_Ojos_TFLite_v2_final.ipynb` on **4,001 eye images** (`Closed_Eyes` / `Open_Eyes`, held-out test set **`n = 601`**):
+### Métricas en prueba (`n = 601`, Keras `float32`)
 
-### Test Set Metrics (`n = 601`, Keras `float32`)
-
-| Accuracy | Precision | Recall | F1-Score |
+| Accuracy | Precisión | Recall | F1-Score |
 | :---: | :---: | :---: | :---: |
-| **94.18%** | **93.46%** | **95.02%** | **94.23%** |
+| **94.18 %** | **93.46 %** | **95.02 %** | **94.23 %** |
 
-### TFLite Quantization Comparison
+### Comparativa de cuantización TFLite
 
-| Precision | Size | Accuracy Delta vs `float32` | Closed-Eye Recall Delta | Selected |
+| Precisión | Tamaño | Δ Accuracy vs. `float32` | Δ Recall ojos cerrados | Elegido |
 | :--- | :---: | :---: | :---: | :---: |
-| `float32` | 112.6 KB | baseline | baseline | — |
+| `float32` | 112.6 KB | base | base | — |
 | `float16` | 60.9 KB | — | — | — |
-| **`int8` (`uint8` I/O)** | **37.6 KB** | **−0.16%** | **−0.34%** | **Yes** |
+| **`int8` (`uint8` I/O)** | **37.6 KB** | **−0.16 %** | **−0.34 %** | **Sí** |
 
----
+## Inicio rápido
 
-## Build & Run
+### En Android Studio
+1. Abre la carpeta **`android/`** en Android Studio.
+2. Espera el *Gradle Sync* (`modelo_ojos.tflite` ya está integrado en `android/app/src/main/assets/`).
+3. Conecta un dispositivo Android (API 26+, con cámara frontal) y pulsa **Run**.
 
-### 1. Android Studio
-1. Open the **`android/`** folder in Android Studio.
-2. Wait for Gradle Sync (`modelo_ojos.tflite` is already bundled inside `android/app/src/main/assets/`).
-3. Connect an Android device (API 26+, front camera required) and click **Run**.
-
-### 2. Command Line (Unit Tests & Debug Build)
+### Desde consola
 
 ```bash
 cd android
 ./gradlew testDebugUnitTest assembleDebug
 ```
 
-On Windows PowerShell:
+## Pruebas y CI
 
-```powershell
-cd android
-.\gradlew.bat testDebugUnitTest assembleDebug
-```
+En Windows PowerShell: `.\gradlew.bat testDebugUnitTest assembleDebug`.  
+Ejecuta **9 pruebas JUnit 4** (`DrowsinessDetectorTest`: parpadeos normales, ventana incompleta, `minFrames`, histéresis `80%/50%`, expiración de ventana deslizante, `reset()`, parámetros personalizados y validación del modelo INT8). GitHub Actions (`.github/workflows/ci.yml`) compila y prueba el proyecto con **JDK 21**.
 
----
-
-## Repository Structure
+## Estructura del proyecto
 
 ```text
 drowsiness-detector-android/
-├── .github/workflows/ci.yml              # GitHub Actions CI (JDK 21 + JUnit + assembleDebug)
+├── .github/workflows/ci.yml              # Android CI (JDK 21 + JUnit + assembleDebug)
 ├── android/
-│   ├── app/src/main/
-│   │   ├── assets/modelo_ojos.tflite     # INT8 quantized CNN (37.6 KB)
-│   │   └── java/com/example/somnolencia/
-│   │       ├── MainActivity.kt           # CameraX stream, eye crop, debug preview UI
-│   │       ├── EyeClassifier.kt          # LiteRT wrapper, P2-P98 auto-contrast & highlight clip
-│   │       ├── DrowsinessDetector.kt     # 3s sliding window + 80%/50% hysteresis
-│   │       └── AlarmPlayer.kt            # Alarm audio, ToneGenerator & vibration pattern
-│   └── app/src/test/java/com/example/somnolencia/
-│       └── DrowsinessDetectorTest.kt     # 9 JUnit 4 tests (blinks, hysteresis, window, asset)
-├── training/
-│   └── CNN_Ojos_TFLite_v2_final.ipynb    # Training, evaluation & INT8 TFLite export notebook
+│   ├── app/src/main/assets/              # modelo_ojos.tflite (37.6 KB INT8)
+│   ├── app/src/main/java/com/example/somnolencia/
+│   │   ├── MainActivity.kt               # Cámara, recorte ocular y vista depuración
+│   │   ├── EyeClassifier.kt              # Wrapper LiteRT + autocontraste P2-P98
+│   │   ├── DrowsinessDetector.kt         # Ventana deslizante 3 s e histéresis
+│   │   └── AlarmPlayer.kt                # Audio, tono de emergencia y vibración
+│   └── app/src/test/java/.../            # 9 pruebas JUnit 4
+├── training/                             # Notebook de entrenamiento y cuantización INT8
 ├── LICENSE
 └── README.md
 ```
 
----
+## Autor y Licencia
 
-## Resumen en Español
-
-Aplicación Android en **Kotlin** para la detección de somnolencia en tiempo real **100% en el dispositivo**, combinando **CameraX**, **ML Kit Face Detection** y una red **CNN cuantizada `INT8` de solo `37.6 KB`** (`94.18%` accuracy, `95.02%` recall, apenas `-0.16%` frente a `float32`). Incluye ventana deslizante de **3 segundos con histéresis (`80% / 50%`)** para ignorar parpadeos normales, alarma sonora + vibración, pruebas JUnit y CI. Descarga el APK en [**Releases `v1.0.0`**](https://github.com/thelimmp/drowsiness-detector-android/releases/tag/v1.0.0).
-
----
-
-## License
-
-Released under the [MIT License](LICENSE) by **Andersson C.** (`@thelimmp`).
+Desarrollado por **Andersson C.** ([@thelimmp](https://github.com/thelimmp)).  
+Distribuido bajo la licencia [MIT](LICENSE).
